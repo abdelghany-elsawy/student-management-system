@@ -7,32 +7,32 @@ export function AssessmentsPage() {
   const [categories, setCategories] = useState<any[]>([]);
   const [assessments, setAssessments] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
-  const [results, setResults] = useState<any>(null);
-  const [students, setStudents] = useState<any[]>([]);
-  const [scores, setScores] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [form, setForm] = useState({ name: '', maxScore: '10' });
+  const [scores, setScores] = useState<Record<string, string>>({});
 
-  const loadGroups = async () => {
-    const response = await api.get('/class-groups');
-    setGroups(response.data.items);
-    if (!classGroupId && response.data.items[0]) setClassGroupId(response.data.items[0].id);
-  };
+  useEffect(() => {
+    api.get('/class-groups').then((response) => {
+      setGroups(response.data.items ?? []);
+      if (response.data.items?.[0]) setClassGroupId(response.data.items[0].id);
+    }).catch((caught) => setError(errorMessage(caught)));
+  }, []);
 
   const loadGroupData = async () => {
     if (!classGroupId) return;
-    const [categoriesResponse, assessmentsResponse, studentsResponse] = await Promise.all([
-      api.get('/assessment-categories', { params: { classGroupId } }),
-      api.get('/assessments', { params: { classGroupId } }),
-      api.get('/students', { params: { classGroupId, limit: 100 } }),
-    ]);
-    setCategories(categoriesResponse.data);
-    setAssessments(assessmentsResponse.data);
-    setStudents(studentsResponse.data.items);
+    try {
+      const [categoriesResponse, assessmentsResponse] = await Promise.all([
+        api.get('/assessment-categories', { params: { classGroupId } }),
+        api.get('/assessments', { params: { classGroupId } }),
+      ]);
+      setCategories(categoriesResponse.data.items ?? []);
+      setAssessments(assessmentsResponse.data.items ?? []);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
   };
 
-  useEffect(() => { void loadGroups(); }, []);
   useEffect(() => { void loadGroupData(); }, [classGroupId]);
 
   const createCategory = async (event: React.FormEvent) => {
@@ -47,22 +47,32 @@ export function AssessmentsPage() {
     }
   };
 
-  const createAssessment = async (categoryId: string) => {
-    const name = window.prompt('اسم التقييم (مثال: حصة 1)');
+  const createAssessment = async () => {
+    const name = window.prompt('اسم التقييم (مثال: اختبار ديسمبر)');
     if (!name) return;
-    await api.post('/assessments', { categoryId, name });
-    await loadGroupData();
+    setError('');
+    try {
+      await api.post('/assessments', { classGroupId, name });
+      await loadGroupData();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
   };
 
   const openResults = async (assessment: any) => {
-    const response = await api.get('/assessments/' + assessment.id + '/results');
-    setSelected(assessment);
-    setResults(response.data);
-    const initial: Record<string, string> = {};
-    response.data.results.forEach((result: any) => {
-      initial[result.studentId] = String(result.score);
-    });
-    setScores(initial);
+    setError('');
+    setInfo('');
+    try {
+      const response = await api.get('/assessments/' + assessment.id);
+      setSelected(response.data);
+      const initial: Record<string, string> = {};
+      for (const result of response.data.results ?? []) {
+        initial[result.studentId + ':' + result.categoryId] = String(result.score);
+      }
+      setScores(initial);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
   };
 
   const saveResults = async () => {
@@ -71,7 +81,14 @@ export function AssessmentsPage() {
     try {
       const payload = Object.entries(scores)
         .filter(([, value]) => value !== '')
-        .map(([studentId, value]) => ({ studentId, score: Number(value) }));
+        .map(([key, value]) => {
+          const [studentId, categoryId] = key.split(':');
+          return { studentId, categoryId, score: Number(value) };
+        });
+      if (!payload.length) {
+        setError('مفيش درجات تتسجل');
+        return;
+      }
       await api.post('/assessments/' + selected.id + '/results', { results: payload });
       setInfo('تم حفظ الدرجات');
       await openResults(selected);
@@ -85,7 +102,7 @@ export function AssessmentsPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">التقييمات</h1>
-          <p className="page-sub">كل مدرس يبني فئات التقييم الخاصة بمجموعته</p>
+          <p className="page-sub">كل مجموعة ليها فئاتها وتقييماتها</p>
         </div>
         <select aria-label="المجموعة" value={classGroupId} onChange={(event) => setClassGroupId(event.target.value)} style={{ maxWidth: 240 }}>
           {groups.map((group) => (
@@ -110,7 +127,6 @@ export function AssessmentsPage() {
               <div key={category.id} className="row">
                 <span style={{ flex: 1, fontWeight: 700 }}>{category.name}</span>
                 <span className="badge blue">من {category.maxScore}</span>
-                <button className="btn small secondary" onClick={() => createAssessment(category.id)}>+ تقييم</button>
               </div>
             ))}
             {categories.length === 0 && <p className="muted">مفيش فئات بعد.</p>}
@@ -118,12 +134,15 @@ export function AssessmentsPage() {
         </div>
 
         <div className="card">
-          <h2 className="card-title">التقييمات</h2>
+          <div className="row" style={{ marginBottom: 12 }}>
+            <h2 className="card-title" style={{ margin: 0 }}>التقييمات</h2>
+            <div className="spacer" />
+            <button className="btn small" onClick={createAssessment} disabled={!categories.length}>+ تقييم جديد</button>
+          </div>
           <div className="stack">
             {assessments.map((assessment) => (
               <div key={assessment.id} className="row">
-                <span style={{ flex: 1 }}>{assessment.name} <span className="muted">({assessment.category.name})</span></span>
-                <span className="badge gray">{assessment._count.results} نتيجة</span>
+                <span style={{ flex: 1 }}>{assessment.name} <span className="muted">{formatDate(assessment.assessedOn)}</span></span>
                 <button className="btn small secondary" onClick={() => openResults(assessment)}>الدرجات</button>
               </div>
             ))}
@@ -132,31 +151,42 @@ export function AssessmentsPage() {
         </div>
       </div>
 
-      {selected && results && (
+      {selected && (
         <div className="card">
           <div className="row">
             <h2 className="card-title" style={{ margin: 0 }}>درجات: {selected.name}</h2>
             <div className="spacer" />
-            <span className="muted">من {results.category.maxScore} · {formatDate(results.assessmentDate ?? results.createdAt)}</span>
             <button className="btn" onClick={saveResults}>حفظ الدرجات</button>
           </div>
           <table className="table">
-            <thead><tr><th>الطالب</th><th>الدرجة</th></tr></thead>
+            <thead>
+              <tr>
+                <th>الطالب</th>
+                {(selected.categories ?? []).map((category: any) => (
+                  <th key={category.id}>{category.name} <span className="muted">/{category.maxScore}</span></th>
+                ))}
+              </tr>
+            </thead>
             <tbody>
-              {students.map((student) => (
+              {(selected.students ?? []).map((student: any) => (
                 <tr key={student.id}>
                   <td>{student.fullName}</td>
-                  <td style={{ maxWidth: 120 }}>
-                    <input
-                      type="number"
-                      value={scores[student.id] ?? ''}
-                      onChange={(event) => setScores({ ...scores, [student.id]: event.target.value })}
-                    />
-                  </td>
+                  {(selected.categories ?? []).map((category: any) => (
+                    <td key={category.id} style={{ maxWidth: 100 }}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={category.maxScore}
+                        value={scores[student.id + ':' + category.id] ?? ''}
+                        onChange={(event) => setScores({ ...scores, [student.id + ':' + category.id]: event.target.value })}
+                      />
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
+          {(selected.students ?? []).length === 0 && <p className="muted">مفيش طلاب في المجموعة.</p>}
         </div>
       )}
     </>

@@ -54,7 +54,7 @@ export function SmsPage() {
     setError('');
     setInfo('');
     try {
-      const response = await api.post('/sms/requests', { messageType: 'GENERAL_ANNOUNCEMENT', body: announcement });
+      const response = await api.post('/sms/announcement', { body: announcement });
       setInfo('تم إنشاء ' + response.data.queued + ' رسالة إعلان');
       setAnnouncement('');
       await load();

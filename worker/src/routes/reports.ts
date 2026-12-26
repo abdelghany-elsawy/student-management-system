@@ -72,7 +72,12 @@ reportRoutes.get('/dashboard', async (c) => {
 reportRoutes.get('/students/:id/timeline', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   const id = c.req.param('id');
-  const student = await c.env.DB.prepare('SELECT id, full_name FROM students WHERE id = ? AND tenant_id = ?').bind(id, auth.tenantId).first<{ id: string; full_name: string }>();
+  const student = await c.env.DB.prepare(
+    `SELECT s.id, s.full_name, g.name AS group_name, gu.full_name AS guardian_name,
+            (SELECT GROUP_CONCAT(phone_number, ' / ') FROM guardian_phones p WHERE p.guardian_id = s.guardian_id AND p.archived_at IS NULL) AS phones
+     FROM students s JOIN class_groups g ON g.id = s.class_group_id JOIN guardians gu ON gu.id = s.guardian_id
+     WHERE s.id = ? AND s.tenant_id = ?`,
+  ).bind(id, auth.tenantId).first<{ id: string; full_name: string; group_name: string; guardian_name: string; phones: string | null }>();
   if (!student) throw notFound('الطالب غير موجود');
 
   const [payments, attendance, notes] = await Promise.all([
@@ -90,5 +95,24 @@ reportRoutes.get('/students/:id/timeline', async (c) => {
     ...(notes.results ?? []).map((row: any) => ({ type: 'NOTE', at: row.created_at, title: 'ملاحظة', detail: row.body })),
   ].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 
-  return c.json({ student: { id: student.id, fullName: student.full_name }, items });
+  const assessmentsCount = await c.env.DB.prepare('SELECT COUNT(*) AS total FROM assessment_results WHERE tenant_id = ? AND student_id = ?')
+    .bind(auth.tenantId, id)
+    .first<{ total: number }>();
+
+  return c.json({
+    student: {
+      id: student.id,
+      fullName: student.full_name,
+      classGroup: student.group_name,
+      guardian: student.guardian_name,
+      phones: student.phones ? student.phones.split(' / ') : [],
+    },
+    counts: {
+      attendance: attendance.results?.length ?? 0,
+      assessments: assessmentsCount?.total ?? 0,
+      notes: notes.results?.length ?? 0,
+      payments: payments.results?.length ?? 0,
+    },
+    items,
+  });
 });

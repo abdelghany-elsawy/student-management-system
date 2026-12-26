@@ -13,6 +13,77 @@ attendanceRoutes.use('*', authGuard);
 
 const VALID_STATUS = ['PRESENT', 'ABSENT', 'LATE'];
 
+attendanceRoutes.post('/scan', async (c) => {
+  const auth = requireUser(c.get('auth')) as AuthUser;
+  await assertWritable(c.env, auth.tenantId);
+  const body = await c.req.json<{ token?: string }>();
+  const token = (body.token ?? '').trim();
+  if (!token) throw badRequest('الكود مطلوب', 'TOKEN_REQUIRED');
+
+  const student = await c.env.DB.prepare(
+    `SELECT s.id, s.full_name, s.class_group_id, g.name AS group_name
+     FROM students s JOIN class_groups g ON g.id = s.class_group_id
+     WHERE s.qr_token = ? AND s.tenant_id = ? AND s.archived_at IS NULL`,
+  )
+    .bind(token, auth.tenantId)
+    .first<{ id: string; full_name: string; class_group_id: string; group_name: string }>();
+  if (!student) throw notFound('الكود غير معروف');
+
+  const date = todayIso(c.env);
+  let session = await c.env.DB.prepare(
+    'SELECT id, status FROM attendance_sessions WHERE tenant_id = ? AND class_group_id = ? AND session_date = ?',
+  )
+    .bind(auth.tenantId, student.class_group_id, date)
+    .first<{ id: string; status: string }>();
+
+  if (!session) {
+    const id = newId();
+    await c.env.DB.prepare('INSERT INTO attendance_sessions (id, tenant_id, class_group_id, session_date, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, auth.tenantId, student.class_group_id, date, 'DRAFT', nowMs())
+      .run();
+    session = { id, status: 'DRAFT' };
+    await logAudit(c.env, { tenantId: auth.tenantId, userId: auth.id, entityType: 'ATTENDANCE_SESSION', entityId: id, action: AUDIT_ACTIONS.CREATED, newValue: { date, source: 'QR' } });
+  }
+
+  if (session.status === 'FINALIZED') {
+    throw conflict('جلسة النهاردة معتمدة بالفعل. افتحها للتعديل الأول.', 'SESSION_FINALIZED');
+  }
+
+  const settings = await getSettings(c.env, auth.tenantId);
+  const state = await getSubscriptionState(c.env, auth.tenantId);
+  if (settings.block_attendance_for_unpaid_students === 1) {
+    const paid = await c.env.DB.prepare('SELECT 1 AS ok FROM payment_records WHERE tenant_id = ? AND student_id = ? AND period_start = ? LIMIT 1')
+      .bind(auth.tenantId, student.id, state.periodStart)
+      .first<{ ok: number }>();
+    if (!paid) throw conflict('الطالب غير مسدد: مسموح غياب فقط', 'UNPAID_CANNOT_BE_PRESENT', { studentId: student.id });
+  }
+
+  const existing = await c.env.DB.prepare('SELECT status FROM attendance_records WHERE session_id = ? AND student_id = ?')
+    .bind(session.id, student.id)
+    .first<{ status: string }>();
+
+  await c.env.DB.prepare(
+    `INSERT INTO attendance_records (id, tenant_id, session_id, student_id, status, note, updated_at)
+     VALUES (?, ?, ?, ?, 'PRESENT', NULL, ?)
+     ON CONFLICT(session_id, student_id) DO UPDATE SET status = 'PRESENT', updated_at = excluded.updated_at`,
+  )
+    .bind(newId(), auth.tenantId, session.id, student.id, nowMs())
+    .run();
+
+  await logAudit(c.env, { tenantId: auth.tenantId, userId: auth.id, entityType: 'ATTENDANCE_RECORD', entityId: student.id, action: AUDIT_ACTIONS.UPDATED, newValue: { source: 'QR', status: 'PRESENT' } });
+
+  return c.json({
+    student: { id: student.id, fullName: student.full_name },
+    group: { id: student.class_group_id, name: student.group_name },
+    sessionId: session.id,
+    date,
+    status: 'PRESENT',
+    previousStatus: existing?.status ?? null,
+    alreadyMarked: existing?.status === 'PRESENT',
+    scannedAt: nowMs(),
+  });
+});
+
 attendanceRoutes.get('/today', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   const date = c.req.query('date') ?? todayIso(c.env);
@@ -91,12 +162,22 @@ attendanceRoutes.get('/sessions/:id', async (c) => {
     .bind(session.id, session.class_group_id)
     .all<{ id: string; full_name: string; status: string | null; record_id: string | null }>();
 
+  const rosterRows = roster.results ?? [];
+  const summary = {
+    present: rosterRows.filter((row) => row.status === 'PRESENT').length,
+    absent: rosterRows.filter((row) => row.status === 'ABSENT').length,
+    late: rosterRows.filter((row) => row.status === 'LATE').length,
+    total: rosterRows.length,
+  };
+
   return c.json({
     id: session.id,
     sessionDate: session.session_date,
     status: session.status,
     finalizedAt: session.finalized_at,
+    canReopen: session.status === 'FINALIZED',
     classGroup: { id: session.class_group_id, name: session.group_name },
+    summary,
     students: (roster.results ?? []).map((row) => {
       const isPaid = paidSet.has(row.id);
       return {
@@ -225,7 +306,23 @@ attendanceRoutes.post('/sessions/:id/finalize', async (c) => {
     }
   }
 
-  return c.json({ ok: true, status: 'FINALIZED', smsQueued: queued, noRecipient });
+  const finalRoster = await c.env.DB.prepare(
+    'SELECT status FROM attendance_records WHERE session_id = ?',
+  ).bind(session.id).all<{ status: string }>();
+  const statuses = (finalRoster.results ?? []).map((row) => row.status);
+  return c.json({
+    ok: true,
+    status: 'FINALIZED',
+    summary: {
+      present: statuses.filter((value) => value === 'PRESENT').length,
+      absent: statuses.filter((value) => value === 'ABSENT').length,
+      late: statuses.filter((value) => value === 'LATE').length,
+      total: statuses.length,
+    },
+    sms: { queued, noRecipient },
+    smsQueued: queued,
+    noRecipient,
+  });
 });
 
 attendanceRoutes.post('/sessions/:id/reopen', async (c) => {

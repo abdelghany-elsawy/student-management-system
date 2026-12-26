@@ -95,6 +95,24 @@ paymentRoutes.get('/summary', async (c) => {
   });
 });
 
+paymentRoutes.get('/students/:id/history', async (c) => {
+  const auth = requireUser(c.get('auth')) as AuthUser;
+  const rows = await c.env.DB.prepare(
+    'SELECT id, amount, period_start, period_end, paid_at, created_at, note FROM payment_records WHERE tenant_id = ? AND student_id = ? ORDER BY paid_at DESC LIMIT 100',
+  )
+    .bind(auth.tenantId, c.req.param('id'))
+    .all<any>();
+  return c.json((rows.results ?? []).map((row: any) => ({
+    id: row.id,
+    amount: row.amount,
+    cyclePeriodStart: row.period_start,
+    cyclePeriodEnd: row.period_end,
+    paidAt: row.paid_at,
+    createdAt: row.created_at,
+    note: row.note,
+  })));
+});
+
 paymentRoutes.post('/students/:id/pay', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   await assertWritable(c.env, auth.tenantId);

@@ -79,8 +79,8 @@ export function StudentDetailPage() {
       {tab === 'timeline' && (
         <div className="card">
           <div className="stack">
-            {timeline.events.length === 0 && <p className="muted">مفيش أحداث بعد.</p>}
-            {timeline.events.map((event: any, index: number) => (
+            {timeline.items.length === 0 && <p className="muted">مفيش أحداث بعد.</p>}
+            {timeline.items.map((event: any, index: number) => (
               <div key={index} className="row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: 8 }}>
                 <span className="badge blue">{({ ATTENDANCE: 'حضور', ASSESSMENT: 'تقييم', NOTE: 'ملاحظة', PAYMENT: 'دفعة' } as Record<string, string>)[event.type] ?? event.type}</span>
                 <div style={{ flex: 1 }}>

@@ -6,6 +6,8 @@ import { RegisterPage } from './pages/Register';
 import { DashboardPage } from './pages/Dashboard';
 import { StudentsPage } from './pages/Students';
 import { StudentDetailPage } from './pages/StudentDetail';
+import { StudentQrPage, QrSheetPage } from './pages/StudentQr';
+import { ScanPage } from './pages/Scan';
 import { GroupsPage } from './pages/Groups';
 import { AttendancePage } from './pages/Attendance';
 import { SessionPage } from './pages/Session';
@@ -40,6 +42,9 @@ export function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/students" element={<StudentsPage />} />
         <Route path="/students/:id" element={<StudentDetailPage />} />
+        <Route path="/students/:id/qr" element={<StudentQrPage />} />
+        <Route path="/qr-sheet" element={<QrSheetPage />} />
+        <Route path="/scan/:token" element={<ScanPage />} />
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/attendance/:id" element={<SessionPage />} />

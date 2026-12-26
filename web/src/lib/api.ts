@@ -48,15 +48,17 @@ export function formatMoney(value?: string | number | null): string {
   return number.toLocaleString('ar-EG', { maximumFractionDigits: 2 }) + ' ج.م';
 }
 
-export function formatDate(value?: string | Date | null): string {
-  if (!value) return '—';
-  const date = typeof value === 'string' ? new Date(value) : value;
+export function formatDate(value?: string | number | Date | null): string {
+  if (value === undefined || value === null || value === '') return '—';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-export function formatDateTime(value?: string | Date | null): string {
-  if (!value) return '—';
-  const date = typeof value === 'string' ? new Date(value) : value;
+export function formatDateTime(value?: string | number | Date | null): string {
+  if (value === undefined || value === null || value === '') return '—';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 

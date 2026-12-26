@@ -6,6 +6,12 @@ import { authGuard, requireUser } from '../middleware';
 import { assertWritable } from '../subscription';
 import type { AuthUser, Env, Variables } from '../types';
 
+function newQrToken() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export const studentRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 studentRoutes.use('*', authGuard);
 
@@ -19,10 +25,11 @@ interface StudentRow {
   guardian_name: string;
   phone: string | null;
   archived_at: number | null;
+  qr_token: string | null;
 }
 
 const STUDENT_SELECT = `
-  SELECT s.id, s.full_name, s.class_group_id, s.guardian_id, s.archived_at,
+  SELECT s.id, s.full_name, s.class_group_id, s.guardian_id, s.archived_at, s.qr_token,
          g.name AS group_name, g.default_monthly_price,
          gu.full_name AS guardian_name,
          (SELECT phone_number FROM guardian_phones p WHERE p.guardian_id = s.guardian_id AND p.archived_at IS NULL
@@ -39,6 +46,7 @@ function toStudent(row: StudentRow) {
     archived: row.archived_at !== null,
     classGroup: { id: row.class_group_id, name: row.group_name, defaultMonthlyPrice: row.default_monthly_price },
     guardian: { id: row.guardian_id, fullName: row.guardian_name, phone: row.phone },
+    qrToken: row.qr_token,
   };
 }
 
@@ -123,8 +131,8 @@ studentRoutes.post('/', async (c) => {
         newId(), auth.tenantId, guardianId, phone.phoneNumber, phone.isPrimary ?? index === 0 ? 1 : 0, phone.label ?? null,
       ),
     ),
-    c.env.DB.prepare('INSERT INTO students (id, tenant_id, full_name, class_group_id, guardian_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(
-      studentId, auth.tenantId, fullName, body.classGroupId, guardianId, createdAt,
+    c.env.DB.prepare('INSERT INTO students (id, tenant_id, full_name, class_group_id, guardian_id, created_at, qr_token) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(
+      studentId, auth.tenantId, fullName, body.classGroupId, guardianId, createdAt, newQrToken(),
     ),
   ]);
   await logAudit(c.env, { tenantId: auth.tenantId, userId: auth.id, entityType: 'STUDENT', entityId: studentId, action: AUDIT_ACTIONS.CREATED, newValue: { fullName } });

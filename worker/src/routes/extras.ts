@@ -215,11 +215,69 @@ studentExtraRoutes.get('/:id/overview', async (c) => {
   });
 });
 
+studentExtraRoutes.get('/:id/notes', async (c) => {
+  const auth = requireUser(c.get('auth')) as AuthUser;
+  const rows = await c.env.DB.prepare(
+    'SELECT id, body, created_at FROM student_notes WHERE tenant_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 100',
+  )
+    .bind(auth.tenantId, c.req.param('id'))
+    .all<{ id: string; body: string; created_at: number }>();
+  return c.json((rows.results ?? []).map((row) => ({ id: row.id, content: row.body, createdAt: row.created_at })));
+});
+
+studentExtraRoutes.get('/:id/assessment-stats', async (c) => {
+  const auth = requireUser(c.get('auth')) as AuthUser;
+  const studentId = c.req.param('id');
+  const categories = await c.env.DB.prepare(
+    `SELECT c.id AS category_id, c.name AS category_name, c.max_score,
+            COUNT(r.id) AS count, COALESCE(AVG(r.score), 0) AS average
+     FROM assessment_categories c
+     LEFT JOIN assessment_results r ON r.category_id = c.id AND r.student_id = ?
+     WHERE c.tenant_id = ?
+     GROUP BY c.id, c.name, c.max_score
+     ORDER BY c.name`,
+  )
+    .bind(studentId, auth.tenantId)
+    .all<{ category_id: string; category_name: string; max_score: number; count: number; average: number }>();
+
+  const recent = await c.env.DB.prepare(
+    `SELECT r.id, r.score, a.name AS assessment_name, a.assessed_on, c.name AS category_name, c.max_score
+     FROM assessment_results r
+     JOIN assessments a ON a.id = r.assessment_id
+     JOIN assessment_categories c ON c.id = r.category_id
+     WHERE r.tenant_id = ? AND r.student_id = ?
+     ORDER BY a.assessed_on DESC LIMIT 20`,
+  )
+    .bind(auth.tenantId, studentId)
+    .all<any>();
+
+  return c.json({
+    categories: (categories.results ?? [])
+      .filter((row) => row.count > 0)
+      .map((row) => ({
+        categoryId: row.category_id,
+        categoryName: row.category_name,
+        maxScore: row.max_score,
+        count: row.count,
+        average: Math.round(Number(row.average) * 10) / 10,
+        percentage: row.max_score ? Math.round((Number(row.average) / row.max_score) * 100) : 0,
+      })),
+    recent: (recent.results ?? []).map((row: any) => ({
+      id: row.id,
+      assessment: row.assessment_name,
+      category: row.category_name,
+      score: row.score,
+      maxScore: row.max_score,
+      date: row.assessed_on,
+    })),
+  });
+});
+
 studentExtraRoutes.post('/:id/notes', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   await assertWritable(c.env, auth.tenantId);
-  const body = await c.req.json<{ body?: string }>();
-  const text = (body.body ?? '').trim();
+  const body = await c.req.json<{ body?: string; content?: string }>();
+  const text = (body.body ?? body.content ?? '').trim();
   if (!text) throw badRequest('نص الملاحظة مطلوب', 'BODY_REQUIRED');
   const student = await c.env.DB.prepare('SELECT id FROM students WHERE id = ? AND tenant_id = ?').bind(c.req.param('id'), auth.tenantId).first();
   if (!student) throw notFound('الطالب غير موجود');

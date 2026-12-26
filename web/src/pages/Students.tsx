@@ -3,19 +3,21 @@ import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
 
 export function StudentsPage() {
-  const [data, setData] = useState<any>({ items: [], total: 0 });
+  const [students, setStudents] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
   const [groups, setGroups] = useState<any[]>([]);
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ fullName: '', classGroupId: '', guardianName: '', guardianPhone: '' });
 
   const load = async () => {
+    setLoading(true);
     try {
-      const response = await api.get('/students', { params: { search: search || undefined, page, limit: 20 } });
-      setData(response.data);
+      const response = await api.get('/students', { params: { search: search || undefined, page: 1, limit: 100 } });
+      setStudents(response.data.items ?? []);
+      setTotal(response.data.total ?? 0);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -24,12 +26,12 @@ export function StudentsPage() {
   };
 
   useEffect(() => {
-    api.get('/class-groups').then((response) => setGroups(response.data.items)).catch(() => undefined);
+    api.get('/class-groups').then((response) => setGroups(response.data.items ?? [])).catch(() => undefined);
   }, []);
 
   useEffect(() => {
     void load();
-  }, [page]);
+  }, []);
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -51,20 +53,27 @@ export function StudentsPage() {
     }
   };
 
+  const grouped = groups
+    .map((group) => ({ group, list: students.filter((student) => student.classGroup?.id === group.id) }))
+    .filter((entry) => entry.list.length > 0 || !search);
+
   return (
     <>
       <div className="page-header">
         <div>
           <h1 className="page-title">الطلاب</h1>
-          <p className="page-sub">{data.total} طالب</p>
+          <p className="page-sub">{total} طالب في {groups.length} مجموعة</p>
         </div>
-        <button className="btn" onClick={() => setShowForm(true)}>+ طالب جديد</button>
+        <div className="row">
+          <Link className="btn secondary" to="/qr-sheet">أكواد QR للطلاب</Link>
+          <button className="btn" onClick={() => setShowForm(true)}>+ طالب جديد</button>
+        </div>
       </div>
 
       {error && <div className="alert error">{error}</div>}
 
       <div className="card">
-        <div className="row" style={{ marginBottom: 12 }}>
+        <div className="row">
           <input
             aria-label="ابحث بالاسم أو رقم ولي الأمر"
             placeholder="ابحث بالاسم أو رقم ولي الأمر"
@@ -72,50 +81,45 @@ export function StudentsPage() {
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && load()}
           />
-          <button
-            className="btn secondary"
-            onClick={() => {
-              if (page === 1) void load();
-              else setPage(1);
-            }}
-          >
-            بحث
-          </button>
+          <button className="btn secondary" onClick={() => load()}>بحث</button>
         </div>
-        {loading ? (
-          <p className="muted">جارٍ تحميل الطلاب…</p>
-        ) : data.items.length === 0 ? (
-          <p className="muted">مفيش طلاب مسجلين لسه.</p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr><th>الطالب</th><th>المجموعة</th><th>ولي الأمر</th><th>الهاتف</th><th></th></tr>
-            </thead>
-            <tbody>
-              {data.items.map((student: any) => (
-                <tr key={student.id}>
-                  <td><Link to={'/students/' + student.id}>{student.fullName}</Link></td>
-                  <td>{student.classGroup.name}</td>
-                  <td>{student.guardian.fullName}</td>
-                  <td dir="ltr" style={{ textAlign: 'right' }}>{student.guardian.phone ?? '—'}</td>
-                  <td><Link className="btn small secondary" to={'/students/' + student.id}>تفاصيل</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {!loading && data.totalPages > 1 && (
-          <div className="pager">
-            <button className="btn small secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              السابق
-            </button>
-            <span className="muted">صفحة {data.page} من {data.totalPages}</span>
-            <button className="btn small secondary" disabled={page >= data.totalPages} onClick={() => setPage(page + 1)}>
-              التالي
-            </button>
-          </div>
-        )}
       </div>
+
+      {loading && <p className="muted">جارٍ تحميل الطلاب…</p>}
+      {!loading && students.length === 0 && <div className="card"><p className="muted">مفيش طلاب مسجلين لسه.</p></div>}
+
+      {!loading && grouped.map(({ group, list }) => (
+        <div className="card" key={group.id} style={{ marginTop: 14 }}>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <h2 className="card-title" style={{ margin: 0 }}>{group.name}</h2>
+            <span className="badge blue">{list.length} طالب</span>
+            <div className="spacer" />
+            <Link className="btn small secondary" to={'/attendance'}>حضور المجموعة</Link>
+          </div>
+          {list.length === 0 ? (
+            <p className="muted">مفيش طلاب في المجموعة دي.</p>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr><th>الطالب</th><th>ولي الأمر</th><th>الهاتف</th><th></th></tr>
+              </thead>
+              <tbody>
+                {list.map((student: any) => (
+                  <tr key={student.id}>
+                    <td><Link to={'/students/' + student.id}>{student.fullName}</Link></td>
+                    <td>{student.guardian?.fullName ?? '—'}</td>
+                    <td dir="ltr" style={{ textAlign: 'right' }}>{student.guardian?.phone ?? '—'}</td>
+                    <td>
+                      <Link className="btn small secondary" to={'/students/' + student.id}>تفاصيل</Link>{' '}
+                      <Link className="btn small ghost" to={'/students/' + student.id + '/qr'}>QR</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ))}
 
       {showForm && (
         <div className="modal-backdrop" onClick={() => setShowForm(false)}>

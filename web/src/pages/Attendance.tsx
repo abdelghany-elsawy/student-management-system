@@ -11,6 +11,7 @@ export function AttendancePage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [scanCode, setScanCode] = useState('');
 
   const load = async () => {
     try {
@@ -58,6 +59,30 @@ export function AttendancePage() {
       </div>
 
       {error && <div className="alert error">{error}</div>}
+
+      <div className="card">
+        <div className="row" style={{ marginBottom: 8 }}>
+          <h2 className="card-title" style={{ margin: 0 }}>تسجيل الحضور بمسح QR</h2>
+          <div className="spacer" />
+          <Link className="btn secondary small" to="/qr-sheet">أكواد الطلاب</Link>
+        </div>
+        <p className="muted" style={{ marginTop: 0 }}>
+          كل طالب معاه كود QR. امسحه بكاميرا الموبايل هيفتح صفحة تسجّل حضوره لوحده، أو الصق الكود هنا.
+        </p>
+        <div className="row">
+          <input
+            aria-label="كود الطالب"
+            placeholder="الصق كود الطالب هنا"
+            value={scanCode}
+            onChange={(event) => setScanCode(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && scanCode.trim()) navigate('/scan/' + scanCode.trim());
+            }}
+            dir="ltr"
+          />
+          <button className="btn" disabled={!scanCode.trim()} onClick={() => navigate('/scan/' + scanCode.trim())}>تسجيل الحضور</button>
+        </div>
+      </div>
 
       <div className="card">
         <h2 className="card-title">مجموعات النهاردة ({board?.groups.length ?? 0})</h2>
