@@ -48,8 +48,8 @@ export function DashboardPage() {
         </div>
         <div className="stat">
           <div className="stat-label">مسددين الشهر ده</div>
-          <div className="stat-value">{data.payments.paid}</div>
-          <div className="stat-hint">من {data.payments.students} طالب</div>
+          <div className="stat-value">{data.payments.paidStudents ?? data.payments.paid ?? 0}</div>
+          <div className="stat-hint">من {data.payments.students ?? data.students ?? 0} طالب</div>
         </div>
         <div className="stat">
           <div className="stat-label">المحصّل</div>

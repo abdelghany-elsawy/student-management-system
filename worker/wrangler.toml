@@ -1,4 +1,4 @@
-name = "student-saas-api"
+name = "student-management-system"
 main = "src/index.ts"
 compatibility_date = "2025-01-15"
 compatibility_flags = ["nodejs_compat"]
@@ -7,8 +7,8 @@ preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
-database_name = "student_saas"
-database_id = "fedfc814-2515-4e33-9a39-2a1102fb06f3"
+database_name = "student_management_system"
+database_id = "31dd28f2-6a91-4d81-a7aa-b8a70b76aa64"
 migrations_dir = "migrations"
 
 [vars]
@@ -16,4 +16,4 @@ DEFAULT_TIMEZONE = "Africa/Cairo"
 TRIAL_DAYS = "7"
 PRICE_PER_ACTIVE_STUDENT = "1"
 SMS_PROVIDER = "console"
-CORS_ORIGINS = "http://localhost:5173,https://student-saas-bg9.pages.dev"
+CORS_ORIGINS = "http://localhost:5173,https://student-management-system-2z9.pages.dev"

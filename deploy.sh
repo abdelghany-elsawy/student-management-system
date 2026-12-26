@@ -24,6 +24,6 @@ API_URL="${API_URL:-$(grep -oE 'https://[^ ]+workers.dev' ../worker/wrangler.tom
 VITE_API_URL="${API_URL:-http://localhost:8787}/api/v1" npm run build
 
 echo "==> 5/5 deploy to Pages"
-npx wrangler pages deploy dist --project-name student-saas
+npx wrangler pages deploy dist --project-name student-management-system
 
-echo "Done. Check https://student-saas.pages.dev and /api/v1/health"
+echo "Done. Check https://student-management-system.pages.dev and /api/v1/health"

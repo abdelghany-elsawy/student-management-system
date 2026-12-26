@@ -39,8 +39,8 @@
 ## 3. تجهيز المشروع محليًا
 
 ```bash
-git clone <repo> student-saas-cf
-cd student-saas-cf/worker
+git clone <repo> student-management-system
+cd student-management-system/worker
 npm install
 ```
 
@@ -84,10 +84,10 @@ npx wrangler secret put SMS_HTTP_TOKEN
 npx wrangler deploy
 ```
 
-هيطبع رابط زي `https://student-saas-api.<account>.workers.dev`. جرّبه:
+هيطبع رابط زي `https://student-management-system.<account>.workers.dev`. جرّبه:
 
 ```bash
-curl https://student-saas-api.<account>.workers.dev/api/v1/health
+curl https://student-management-system.<account>.workers.dev/api/v1/health
 ```
 
 ## 8. بناء الواجهة ونشرها على Pages
@@ -95,19 +95,19 @@ curl https://student-saas-api.<account>.workers.dev/api/v1/health
 ```bash
 cd ../web
 npm install
-VITE_API_URL=https://student-saas-api.<account>.workers.dev/api/v1 npm run build
-npx wrangler pages deploy dist --project-name student-saas
+VITE_API_URL=https://student-management-system.<account>.workers.dev/api/v1 npm run build
+npx wrangler pages deploy dist --project-name student-management-system
 ```
 
 أول مرة هيطلب إنشاء المشروع، وافق. الرابط النهائي:
 
 ```text
-https://student-saas.pages.dev
+https://student-management-system-2z9.pages.dev
 ```
 
 ## 9. ربط دومين مخصص (اختياري)
 
-Pages → المشروع → Custom domains → Set up a domain. لو الدومين على نفس حساب Cloudflare، الـDNS بيتظبط تلقائيًا. لو بره، أضف `CNAME` بيشاور على `student-saas.pages.dev`.
+Pages → المشروع → Custom domains → Set up a domain. لو الدومين على نفس حساب Cloudflare، الـDNS بيتظبط تلقائيًا. لو بره، أضف `CNAME` بيشاور على `student-management-system.pages.dev`.
 
 بعد ربط الدومين حدّث `CORS_ORIGINS` في `wrangler.toml` لدومين الواجهة واعمل `wrangler deploy` تاني.
 

@@ -14,6 +14,8 @@ interface GroupRow {
   name: string;
   default_monthly_price: number;
   archived_at: number | null;
+  student_count?: number;
+  assessment_category_count?: number;
 }
 
 async function withDays(env: Env, tenantId: string, groups: GroupRow[]) {
@@ -34,6 +36,8 @@ async function withDays(env: Env, tenantId: string, groups: GroupRow[]) {
     defaultMonthlyPrice: g.default_monthly_price,
     archived: g.archived_at !== null,
     sessionDays: byGroup.get(g.id) ?? [],
+    studentCount: g.student_count ?? 0,
+    assessmentCategoryCount: g.assessment_category_count ?? 0,
   }));
 }
 
@@ -41,8 +45,11 @@ groupRoutes.get('/', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   const includeArchived = c.req.query('includeArchived') === 'true';
   const rows = await c.env.DB.prepare(
-    `SELECT id, name, default_monthly_price, archived_at FROM class_groups
-     WHERE tenant_id = ? AND archived_at IS ${includeArchived ? 'NOT NULL' : 'NULL'} ORDER BY name`,
+    `SELECT g.id, g.name, g.default_monthly_price, g.archived_at,
+            (SELECT COUNT(*) FROM students s WHERE s.class_group_id = g.id AND s.archived_at IS NULL) AS student_count,
+            (SELECT COUNT(*) FROM assessment_categories ac WHERE ac.class_group_id = g.id) AS assessment_category_count
+     FROM class_groups g
+     WHERE g.tenant_id = ? AND g.archived_at IS ${includeArchived ? 'NOT NULL' : 'NULL'} ORDER BY g.name`,
   )
     .bind(auth.tenantId)
     .all<GroupRow>();

@@ -42,8 +42,9 @@ export function errorMessage(error: unknown): string {
   return 'حدث خطأ غير متوقع';
 }
 
-export function formatMoney(value: string | number): string {
+export function formatMoney(value?: string | number | null): string {
   const number = typeof value === 'string' ? Number(value) : value;
+  if (typeof number !== 'number' || !Number.isFinite(number)) return '— ج.م';
   return number.toLocaleString('ar-EG', { maximumFractionDigits: 2 }) + ' ج.م';
 }
 

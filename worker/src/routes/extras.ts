@@ -55,17 +55,27 @@ billingRoutes.use('*', authGuard);
 billingRoutes.get('/overview', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   const state = await getSubscriptionState(c.env, auth.tenantId);
+  const active = await c.env.DB.prepare('SELECT COUNT(*) AS total FROM students WHERE tenant_id = ? AND archived_at IS NULL')
+    .bind(auth.tenantId)
+    .first<{ total: number }>();
+  const activeCount = active?.total ?? 0;
+  const pricePerStudent = Number(c.env.PRICE_PER_ACTIVE_STUDENT ?? 1);
   return c.json({
     status: state.status,
     periodStart: state.periodStart,
     periodEnd: state.periodEnd,
+    currentPeriod: { start: state.periodStart, end: state.periodEnd },
     dueDate: state.dueDate,
     trialEndsAt: state.trialEndsAt,
     graceEndsAt: state.graceEndsAt,
     archiveAt: state.archiveAt,
     daysUntilDue: state.daysUntilDue,
     canWrite: state.canWrite,
+    pricePerStudent,
+    liveActiveStudentCount: activeCount,
+    amountDueNow: Number((activeCount * pricePerStudent).toFixed(2)),
     billingRecord: state.billingRecord,
+    currentRecord: state.billingRecord,
   });
 });
 

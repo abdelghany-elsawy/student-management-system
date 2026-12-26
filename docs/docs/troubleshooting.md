@@ -32,7 +32,7 @@ npx wrangler d1 migrations apply student_saas --remote
 البناء اتعمل من غير `VITE_API_URL`، فاتحفظ العنوان الافتراضي. أعد البناء:
 
 ```bash
-VITE_API_URL=https://<worker-url>/api/v1 npm run build && npx wrangler pages deploy dist --project-name student-saas
+VITE_API_URL=https://<worker-url>/api/v1 npm run build && npx wrangler pages deploy dist --project-name student-management-system
 ```
 
 ## الرسائل واقفة على `PENDING`

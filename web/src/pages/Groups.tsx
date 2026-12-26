@@ -70,11 +70,11 @@ export function GroupsPage() {
               <span className="badge blue">{formatMoney(group.defaultMonthlyPrice)} / شهر</span>
             </div>
             <p className="muted" style={{ margin: '8px 0' }}>
-              {group.sessionDays.map((day: any) => DAYS.find((item) => item.value === day.dayOfWeek)?.label).join(' · ') || 'بدون أيام محددة'}
+              {group.sessionDays.map((day: string) => DAYS.find((item) => item.value === day)?.label).join(' · ') || 'بدون أيام محددة'}
             </p>
             <div className="row">
-              <span className="badge gray">{group._count.students} طالب</span>
-              <span className="badge gray">{group._count.assessmentCategories} فئة تقييم</span>
+              <span className="badge gray">{group.studentCount ?? 0} طالب</span>
+              <span className="badge gray">{group.assessmentCategoryCount ?? 0} فئة تقييم</span>
               <div className="spacer" />
               <button className="btn small ghost" onClick={() => archive(group.id)}>أرشفة</button>
             </div>

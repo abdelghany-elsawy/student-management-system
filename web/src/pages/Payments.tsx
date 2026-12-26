@@ -53,8 +53,8 @@ export function PaymentsPage() {
       {info && <div className="alert success">{info}</div>}
 
       <div className="grid cols-4">
-        <div className="stat"><div className="stat-label">مسدد</div><div className="stat-value">{summary?.paid ?? 0}</div></div>
-        <div className="stat"><div className="stat-label">غير مسدد</div><div className="stat-value">{summary?.unpaid ?? 0}</div></div>
+        <div className="stat"><div className="stat-label">مسدد</div><div className="stat-value">{summary?.paidStudents ?? 0}</div></div>
+        <div className="stat"><div className="stat-label">غير مسدد</div><div className="stat-value">{summary?.unpaidStudents ?? 0}</div></div>
         <div className="stat"><div className="stat-label">المحصّل</div><div className="stat-value">{formatMoney(summary?.collected ?? 0)}</div></div>
         <div className="stat"><div className="stat-label">المتوقع</div><div className="stat-value">{formatMoney(summary?.expected ?? 0)}</div></div>
       </div>
@@ -79,15 +79,15 @@ export function PaymentsPage() {
               <tr key={student.id}>
                 <td>{student.fullName}</td>
                 <td>{student.classGroup.name}</td>
-                <td>{formatDate(student.cycle.start)}</td>
+                <td>{formatDate(data.periodStart)}</td>
                 <td>
-                  <span className={'badge ' + (student.paymentStatus === 'PAID' ? 'green' : 'amber')}>
-                    {STATUS_LABELS[student.paymentStatus]}
+                  <span className={'badge ' + (student.paid ? 'green' : 'amber')}>
+                    {student.paid ? STATUS_LABELS.PAID : STATUS_LABELS.PENDING}
                   </span>
                 </td>
-                <td>{student.payment ? formatMoney(student.payment.amount) : formatMoney(student.classGroup.defaultMonthlyPrice)}</td>
+                <td>{student.paid ? formatMoney(student.paidAmount) : formatMoney(student.classGroup.defaultMonthlyPrice)}</td>
                 <td>
-                  {student.paymentStatus === 'PENDING' && (
+                  {!student.paid && (
                     <button className="btn small" onClick={() => markPaid(student)}>تسجيل دفع</button>
                   )}
                 </td>

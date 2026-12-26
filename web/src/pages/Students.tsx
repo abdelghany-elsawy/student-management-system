@@ -97,7 +97,7 @@ export function StudentsPage() {
                   <td><Link to={'/students/' + student.id}>{student.fullName}</Link></td>
                   <td>{student.classGroup.name}</td>
                   <td>{student.guardian.fullName}</td>
-                  <td dir="ltr" style={{ textAlign: 'right' }}>{student.guardian.phones[0]?.phoneNumber ?? '—'}</td>
+                  <td dir="ltr" style={{ textAlign: 'right' }}>{student.guardian.phone ?? '—'}</td>
                   <td><Link className="btn small secondary" to={'/students/' + student.id}>تفاصيل</Link></td>
                 </tr>
               ))}

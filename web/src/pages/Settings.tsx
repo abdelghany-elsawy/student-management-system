@@ -78,20 +78,20 @@ export function SettingsPage() {
         <h2 className="card-title">اشتراك المنصة</h2>
         <div className="row">
           <span className="badge blue">{STATUS_LABELS[billing.status] ?? billing.status}</span>
-          <span className="muted">السعر: {formatMoney(billing.pricePerStudent)} لكل طالب نشط شهريًا</span>
+          <span className="muted">السعر: {formatMoney(billing.pricePerStudent ?? 0)} لكل طالب نشط شهريًا</span>
         </div>
         <table className="table" style={{ marginTop: 10 }}>
           <tbody>
-            <tr><td>بداية الدورة الحالية</td><td>{formatDate(billing.currentPeriod.start)}</td></tr>
+            <tr><td>بداية الدورة الحالية</td><td>{formatDate(billing.currentPeriod?.start ?? billing.periodStart)}</td></tr>
             <tr><td>تاريخ السداد</td><td>{formatDate(billing.dueDate)}</td></tr>
-            <tr><td>طلاب نشطون (حي)</td><td>{billing.liveActiveStudentCount}</td></tr>
-            <tr><td>المستحق الآن</td><td>{formatMoney(billing.amountDueNow)}</td></tr>
-            {billing.currentRecord && (
+            <tr><td>طلاب نشطون (حي)</td><td>{billing.liveActiveStudentCount ?? 0}</td></tr>
+            <tr><td>المستحق الآن</td><td>{formatMoney(billing.amountDueNow ?? 0)}</td></tr>
+            {(billing.currentRecord ?? billing.billingRecord) && (
               <tr>
                 <td>فاتورة الدورة</td>
                 <td>
-                  {formatMoney(billing.currentRecord.amountDue)} —{' '}
-                  {billing.currentRecord.status === 'CONFIRMED' ? 'مؤكدة' : 'في انتظار المراجعة'}
+                  {formatMoney((billing.currentRecord ?? billing.billingRecord).amountDue)} —{' '}
+                  {(billing.currentRecord ?? billing.billingRecord).status === 'CONFIRMED' ? 'مؤكدة' : 'في انتظار المراجعة'}
                 </td>
               </tr>
             )}

@@ -31,6 +31,12 @@ reportRoutes.get('/dashboard', async (c) => {
     c.env.DB.prepare('SELECT action, entity_type, created_at FROM audit_logs WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 10').bind(auth.tenantId).all<any>(),
   ]);
 
+  const expected = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(g.default_monthly_price), 0) AS expected
+     FROM students s JOIN class_groups g ON g.id = s.class_group_id
+     WHERE s.tenant_id = ? AND s.archived_at IS NULL AND g.archived_at IS NULL`,
+  ).bind(auth.tenantId).first<{ expected: number }>();
+
   const sessionRows = sessions.results ?? [];
   const smsStats: Record<string, number> = {};
   for (const row of sms.results ?? []) smsStats[row.status] = row.total;
@@ -44,6 +50,9 @@ reportRoutes.get('/dashboard', async (c) => {
       periodStart: state.periodStart,
       periodEnd: state.periodEnd,
       paidStudents: payments?.paid ?? 0,
+      paid: payments?.paid ?? 0,
+      students: students?.total ?? 0,
+      expected: expected?.expected ?? 0,
       collected: payments?.collected ?? 0,
     },
     sms: smsStats,

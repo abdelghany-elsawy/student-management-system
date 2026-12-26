@@ -77,12 +77,20 @@ paymentRoutes.get('/summary', async (c) => {
   const collected = [...paid.values()].reduce((sum, value) => sum + value, 0);
   const paidCount = paid.size;
   const total = totalStudents?.total ?? 0;
+  const expectedRow = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(g.default_monthly_price), 0) AS expected
+     FROM students s JOIN class_groups g ON g.id = s.class_group_id
+     WHERE s.tenant_id = ? AND s.archived_at IS NULL AND g.archived_at IS NULL`,
+  ).bind(auth.tenantId).first<{ expected: number }>();
   return c.json({
     periodStart: state.periodStart,
     periodEnd: state.periodEnd,
     totalStudents: total,
+    paid: paidCount,
     paidStudents: paidCount,
+    unpaid: Math.max(0, total - paidCount),
     unpaidStudents: Math.max(0, total - paidCount),
+    expected: expectedRow?.expected ?? 0,
     collected,
   });
 });
