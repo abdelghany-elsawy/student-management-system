@@ -195,4 +195,52 @@ describe('cloudflare api', () => {
     expect(body.subscription.status).toBe('TRIAL');
     expect(Array.isArray(body.recentActivity)).toBe(true);
   });
+
+  it('records attendance by scanning a student QR token', async () => {
+    const owner = await register('سنتر الكود', 'owner@qr.test');
+    const groupRes = await api('/api/v1/class-groups', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'مجموعة الكود', defaultMonthlyPrice: 250 }),
+    }, owner.accessToken);
+    const group = (await groupRes.json()) as { id: string };
+
+    const studentRes = await api('/api/v1/students', {
+      method: 'POST',
+      body: JSON.stringify({ fullName: 'سارة كمال', classGroupId: group.id, guardian: { fullName: 'كمال', phones: [{ phoneNumber: '01000000000', isPrimary: true }] } }),
+    }, owner.accessToken);
+    expect(studentRes.status).toBe(201);
+    const student = (await studentRes.json()) as { id: string };
+
+    const detail = await api('/api/v1/students/' + student.id, {}, owner.accessToken);
+    const detailBody = (await detail.json()) as { qrToken: string };
+    expect(detailBody.qrToken).toBeTruthy();
+
+    const scan = await api('/api/v1/attendance/scan', {
+      method: 'POST',
+      body: JSON.stringify({ token: detailBody.qrToken }),
+    }, owner.accessToken);
+    expect(scan.status).toBe(200);
+    const scanBody = (await scan.json()) as any;
+    expect(scanBody.student.fullName).toBe('سارة كمال');
+    expect(scanBody.status).toBe('PRESENT');
+    expect(scanBody.alreadyMarked).toBe(false);
+
+    const rescan = await api('/api/v1/attendance/scan', {
+      method: 'POST',
+      body: JSON.stringify({ token: detailBody.qrToken }),
+    }, owner.accessToken);
+    const rescanBody = (await rescan.json()) as any;
+    expect(rescanBody.alreadyMarked).toBe(true);
+
+    const session = await api('/api/v1/attendance/sessions/' + scanBody.sessionId, {}, owner.accessToken);
+    const sessionBody = (await session.json()) as any;
+    expect(sessionBody.summary.present).toBe(1);
+    expect(sessionBody.summary.total).toBe(1);
+
+    const unknown = await api('/api/v1/attendance/scan', {
+      method: 'POST',
+      body: JSON.stringify({ token: 'nope' }),
+    }, owner.accessToken);
+    expect(unknown.status).toBe(404);
+  });
 });
