@@ -1,0 +1,17 @@
+name = "student-saas-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-15"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "student_saas"
+database_id = "REPLACE_WITH_YOUR_D1_ID"
+migrations_dir = "migrations"
+
+[vars]
+DEFAULT_TIMEZONE = "Africa/Cairo"
+TRIAL_DAYS = "7"
+PRICE_PER_ACTIVE_STUDENT = "1"
+SMS_PROVIDER = "console"
+CORS_ORIGINS = "http://localhost:5173"
