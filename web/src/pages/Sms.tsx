@@ -30,7 +30,8 @@ export function SmsPage() {
         api.get('/sms/stats'),
         api.get('/sms/requests', { params: { status: status || undefined, limit: 50 } }),
       ]);
-      setSettings(settingsResponse.data);
+      const payload = settingsResponse.data ?? {};
+      setSettings((payload.types ?? []).map((row: any) => ({ messageType: row.type, mode: row.mode })));
       setStats(statsResponse.data);
       setRequests(requestsResponse.data.items);
     } catch (caught) {
@@ -55,7 +56,7 @@ export function SmsPage() {
     setInfo('');
     try {
       const response = await api.post('/sms/announcement', { body: announcement });
-      setInfo('تم إنشاء ' + response.data.queued + ' رسالة إعلان');
+      setInfo('تم إنشاء ' + (response.data.queued ?? response.data.created ?? 0) + ' رسالة إعلان');
       setAnnouncement('');
       await load();
     } catch (caught) {
@@ -146,9 +147,9 @@ export function SmsPage() {
           <tbody>
             {requests.map((request) => (
               <tr key={request.id}>
-                <td>{request.student.fullName}</td>
+                <td>{request.student?.fullName ?? '—'}</td>
                 <td>{TYPES.find((type) => type.value === request.messageType)?.label}</td>
-                <td dir="ltr" style={{ textAlign: 'right' }}>{request.targetPhone ?? '—'}</td>
+                <td dir="ltr" style={{ textAlign: 'right' }}>{request.targetPhone ?? request.phone ?? '—'}</td>
                 <td>
                   <span className={'badge ' + (request.status === 'SENT' ? 'green' : request.status === 'FAILED' ? 'red' : 'amber')}>
                     {STATUS_LABELS[request.status] ?? request.status}

@@ -57,12 +57,14 @@ smsRoutes.get('/requests', async (c) => {
   const status = c.req.query('status');
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') ?? 50) || 50));
   const rows = status
-    ? await c.env.DB.prepare('SELECT id, phone, body, status, attempts, error, created_at, message_type FROM sms_requests WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC LIMIT ?').bind(auth.tenantId, status, limit).all<any>()
-    : await c.env.DB.prepare('SELECT id, phone, body, status, attempts, error, created_at, message_type FROM sms_requests WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?').bind(auth.tenantId, limit).all<any>();
+    ? await c.env.DB.prepare('SELECT r.id, r.phone, r.body, r.status, r.attempts, r.error, r.created_at, r.message_type, s.full_name FROM sms_requests r LEFT JOIN students s ON s.id = r.student_id WHERE r.tenant_id = ? AND r.status = ? ORDER BY r.created_at DESC LIMIT ?').bind(auth.tenantId, status, limit).all<any>()
+    : await c.env.DB.prepare('SELECT r.id, r.phone, r.body, r.status, r.attempts, r.error, r.created_at, r.message_type, s.full_name FROM sms_requests r LEFT JOIN students s ON s.id = r.student_id WHERE r.tenant_id = ? ORDER BY r.created_at DESC LIMIT ?').bind(auth.tenantId, limit).all<any>();
   return c.json({
     items: (rows.results ?? []).map((row: any) => ({
       id: row.id,
       phone: row.phone,
+      targetPhone: row.phone,
+      student: row.full_name ? { fullName: row.full_name } : null,
       body: row.body,
       status: row.status,
       messageType: row.message_type,
