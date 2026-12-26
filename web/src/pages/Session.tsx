@@ -67,7 +67,7 @@ export function SessionPage() {
     setError('');
     try {
       await api.post('/attendance/sessions/' + id + '/reopen', { reason });
-      setInfo('تم إعادة فتح الجلسة، أي رسائل معلقة اتلغت.');
+      setInfo('تم إعادة فتح الحصة، أي رسائل معلقة اتلغت.');
       await load();
     } catch (caught) {
       setError(errorMessage(caught));
@@ -105,7 +105,7 @@ export function SessionPage() {
       {error && <div className="alert error">{error}</div>}
       {info && <div className="alert success">{info}</div>}
       {session.status === 'FINALIZED' && !session.canReopen && (
-        <div className="alert warn">انتهت نافذة التعديل لهذه الجلسة. التعديل بقى متاح لإدارة المنصة فقط.</div>
+        <div className="alert warn">انتهت نافذة التعديل لهذه الحصة. التعديل بقى متاح لإدارة المنصة فقط.</div>
       )}
 
       <div className="grid cols-4">

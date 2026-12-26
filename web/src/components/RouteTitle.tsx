@@ -11,7 +11,7 @@ const TITLES: Array<{ path: string; title: string }> = [
   { path: '/students/', title: 'ملف الطالب' },
   { path: '/students', title: 'الطلاب' },
   { path: '/groups', title: 'المجموعات' },
-  { path: '/attendance/', title: 'جلسة الحضور' },
+  { path: '/attendance/', title: 'حصة الحضور' },
   { path: '/attendance', title: 'الحضور' },
   { path: '/payments', title: 'المدفوعات' },
   { path: '/assessments', title: 'التقييمات' },

@@ -45,9 +45,9 @@ export function ScanPage() {
             <span className="badge green">حاضر</span>{' '}
             <span className="muted">{new Date(result.scannedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })} — {result.date}</span>
           </p>
-          {result.alreadyMarked && <p className="muted">الطالب كان مسجل حاضر بالفعل في الجلسة دي.</p>}
+          {result.alreadyMarked && <p className="muted">الطالب كان مسجل حاضر بالفعل في الحصة دي.</p>}
           <div className="row" style={{ justifyContent: 'center' }}>
-            <Link className="btn" to={'/attendance/' + result.sessionId}>فتح الجلسة</Link>
+            <Link className="btn" to={'/attendance/' + result.sessionId}>فتح الحصة</Link>
             <Link className="btn secondary" to="/qr-sheet">مسح طالب تاني</Link>
           </div>
         </div>

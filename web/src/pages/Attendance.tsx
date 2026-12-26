@@ -98,7 +98,7 @@ export function AttendancePage() {
                   <span className={'badge ' + (group.session.status === 'FINALIZED' ? 'green' : 'amber')}>
                     {STATUS_LABELS[group.session.status]}
                   </span>
-                  <Link className="btn small secondary" to={'/attendance/' + group.session.id}>فتح الجلسة</Link>
+                  <Link className="btn small secondary" to={'/attendance/' + group.session.id}>فتح الحصة</Link>
                 </>
               ) : (
                 <button className="btn small" onClick={() => open(group.id)}>فتح حضور</button>
@@ -122,7 +122,7 @@ export function AttendancePage() {
       </div>
 
       <div className="card">
-        <h2 className="card-title">آخر الجلسات</h2>
+        <h2 className="card-title">آخر الحصص</h2>
         <table className="table">
           <thead><tr><th>التاريخ</th><th>المجموعة</th><th>الحالة</th><th>حاضر/غائب/متأخر</th><th></th></tr></thead>
           <tbody>

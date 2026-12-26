@@ -88,11 +88,11 @@ smsRoutes.post('/from-session', async (c) => {
   const auth = requireUser(c.get('auth')) as AuthUser;
   await assertWritable(c.env, auth.tenantId);
   const body = await c.req.json<{ sessionId?: string; messageTypes?: string[] }>();
-  if (!body.sessionId) throw badRequest('الجلسة مطلوبة', 'SESSION_REQUIRED');
+  if (!body.sessionId) throw badRequest('الحصة مطلوبة', 'SESSION_REQUIRED');
   const session = await c.env.DB.prepare('SELECT id, session_date, status FROM attendance_sessions WHERE id = ? AND tenant_id = ?')
     .bind(body.sessionId, auth.tenantId)
     .first<{ id: string; session_date: string; status: string }>();
-  if (!session) throw notFound('الجلسة غير موجودة');
+  if (!session) throw notFound('الحصة غير موجودة');
   const absentees = await c.env.DB.prepare(
     `SELECT r.id AS record_id, s.id AS student_id, s.full_name,
             (SELECT phone_number FROM guardian_phones p WHERE p.guardian_id = s.guardian_id AND p.archived_at IS NULL ORDER BY p.is_primary DESC LIMIT 1) AS phone

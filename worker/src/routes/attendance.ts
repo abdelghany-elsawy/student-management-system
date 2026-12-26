@@ -46,7 +46,7 @@ attendanceRoutes.post('/scan', async (c) => {
   }
 
   if (session.status === 'FINALIZED') {
-    throw conflict('جلسة النهاردة معتمدة بالفعل. افتحها للتعديل الأول.', 'SESSION_FINALIZED');
+    throw conflict('حصة النهاردة معتمدة بالفعل. افتحها للتعديل الأول.', 'SESSION_FINALIZED');
   }
 
   const settings = await getSettings(c.env, auth.tenantId);
@@ -128,7 +128,7 @@ attendanceRoutes.post('/sessions', async (c) => {
   const existing = await c.env.DB.prepare('SELECT id FROM attendance_sessions WHERE class_group_id = ? AND session_date = ?')
     .bind(body.classGroupId, date)
     .first<{ id: string }>();
-  if (existing) throw conflict('فيه جلسة بالفعل للمجموعة في التاريخ ده', 'SESSION_EXISTS');
+  if (existing) throw conflict('فيه حصة بالفعل للمجموعة في التاريخ ده', 'SESSION_EXISTS');
 
   const id = newId();
   await c.env.DB.prepare('INSERT INTO attendance_sessions (id, tenant_id, class_group_id, session_date, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -145,7 +145,7 @@ attendanceRoutes.get('/sessions/:id', async (c) => {
   )
     .bind(c.req.param('id'), auth.tenantId)
     .first<{ id: string; session_date: string; status: string; finalized_at: number | null; class_group_id: string; group_name: string }>();
-  if (!session) throw notFound('الجلسة غير موجودة');
+  if (!session) throw notFound('الحصة غير موجودة');
 
   const settings = await getSettings(c.env, auth.tenantId);
   const state = await getSubscriptionState(c.env, auth.tenantId);
@@ -198,8 +198,8 @@ attendanceRoutes.patch('/sessions/:id/records', async (c) => {
   const session = await c.env.DB.prepare('SELECT id, status FROM attendance_sessions WHERE id = ? AND tenant_id = ?')
     .bind(c.req.param('id'), auth.tenantId)
     .first<{ id: string; status: string }>();
-  if (!session) throw notFound('الجلسة غير موجودة');
-  if (session.status === 'FINALIZED') throw conflict('الجلسة معتمدة. لازم Reopen قبل التعديل', 'SESSION_FINALIZED');
+  if (!session) throw notFound('الحصة غير موجودة');
+  if (session.status === 'FINALIZED') throw conflict('الحصة معتمدة. لازم Reopen قبل التعديل', 'SESSION_FINALIZED');
 
   const body = await c.req.json<{ records?: Array<{ studentId: string; status: string; note?: string }> }>();
   const records = body.records ?? [];
@@ -237,8 +237,8 @@ attendanceRoutes.post('/sessions/:id/finalize', async (c) => {
   const session = await c.env.DB.prepare('SELECT id, status, session_date, class_group_id FROM attendance_sessions WHERE id = ? AND tenant_id = ?')
     .bind(c.req.param('id'), auth.tenantId)
     .first<{ id: string; status: string; session_date: string; class_group_id: string }>();
-  if (!session) throw notFound('الجلسة غير موجودة');
-  if (session.status === 'FINALIZED') throw conflict('الجلسة معتمدة بالفعل', 'SESSION_FINALIZED');
+  if (!session) throw notFound('الحصة غير موجودة');
+  if (session.status === 'FINALIZED') throw conflict('الحصة معتمدة بالفعل', 'SESSION_FINALIZED');
 
   const missing = await c.env.DB.prepare(
     `SELECT COUNT(*) AS missing FROM students s
@@ -332,8 +332,8 @@ attendanceRoutes.post('/sessions/:id/reopen', async (c) => {
   const session = await c.env.DB.prepare('SELECT id, status, session_date FROM attendance_sessions WHERE id = ? AND tenant_id = ?')
     .bind(c.req.param('id'), auth.tenantId)
     .first<{ id: string; status: string; session_date: string }>();
-  if (!session) throw notFound('الجلسة غير موجودة');
-  if (session.status !== 'FINALIZED') throw conflict('الجلسة مش معتمدة', 'SESSION_NOT_FINALIZED');
+  if (!session) throw notFound('الحصة غير موجودة');
+  if (session.status !== 'FINALIZED') throw conflict('الحصة مش معتمدة', 'SESSION_NOT_FINALIZED');
 
   const settings = await getSettings(c.env, auth.tenantId);
   const windowEnd = addDaysIso(session.session_date, settings.attendance_edit_window_days);
